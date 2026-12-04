@@ -39,6 +39,7 @@ Near the top of the script in `index.html`:
 - `PD_SERIES` : the AI Now lecture series in the PD Lab, organized by season (Season 1 and Season 2, eight episodes each). Visitors switch seasons with tabs. Put each episode's HTML file in the `pd` folder and add it to that season's `episodes` with its number, title, description, and `file`. An episode without `file` shows as Coming soon. To start Season 3, copy a season block and change its name and description.
 - `PD_TOOLS` : classroom tools in the PD Lab (Group Maker). Put the tool's HTML file in the `pd` folder and set `file`; visitors can try it in the panel or open it full screen.
 - `PD_EXTRAS` : ongoing PD projects and resource sites shown at the bottom of the PD Lab.
+- `SHORTS` : the AI News Shorts playlist delivered to the Mailbox next to the Quad. It plays in a tall Shorts player with every Short listed below it. Add Shorts to the playlist on YouTube and they appear on the site automatically.
 - `PLAYLISTS` : the YouTube playlists shown in the Cinema, in order (Research, LessonHook, then Teaching). Each one gets its own player with every video listed below it as thumbnails. Add videos to a playlist on YouTube and they appear on the site automatically. To add another playlist, add a line with a title and the part after `list=` in its link.
 
 ## Adding a real 3D Frog Baby

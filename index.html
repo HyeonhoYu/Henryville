@@ -199,6 +199,10 @@ body{margin:0; height:100%; overflow:hidden; background:var(--sea); color:var(--
 .vitem .vn{position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.72); color:#fff; font-size:.75rem; font-weight:700; padding:1px 7px; border-radius:6px}
 .vitem .vtitle{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:6px; font-family:var(--display); font-size:.85rem; line-height:1.3}
 .vitem.on .vt{outline-color:var(--c)}
+.vsec.short .vframe{aspect-ratio:9/16; width:min(100%,330px); justify-self:center}
+.vsec.short .vnow{text-align:center}
+.vsec.short .vlist{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.vsec.short .vitem .vt{aspect-ratio:9/16}
 .vitem.on .vtitle{font-weight:700}
 .vitem:focus-visible .vt{outline-color:var(--c)}
 .vall{font-family:var(--display); font-size:.95rem; font-weight:700; color:inherit}
@@ -289,6 +293,12 @@ const PLAYLISTS = [
   { title:"Research Videos", list:"PLHMBlIdE1aws" },
   { title:"LessonHook Videos", list:"PLaskma5pdOdw" },
   { title:"Teaching Videos", list:"PLDyujKJHdZ7I" },
+];
+
+// AI news Shorts delivered to the Mailbox. Add Shorts to this playlist on YouTube and they show up here by themselves.
+// To change the playlist, paste the part after list= in its link.
+const SHORTS = [
+  { title:"AI News Shorts", list:"PLZ8s8dSAcl60" },
 ];
 
 // AI workshops and professional development shown in the PD Lab, newest first.
@@ -645,6 +655,19 @@ const PLACES = {
       </section>`).join('')}
     </div>`
   },
+  mail:{
+    name:"Mailbox", title:"AI News Shorts", color:"#d9622b",
+    lede:"Quick takes on the latest AI news for teachers and teacher educators. New Shorts land in this mailbox as soon as Henry posts them.",
+    html:()=>`<div class="videos">${SHORTS.map((pl,k)=>`
+      <section class="vsec short" aria-labelledby="vh-${k}">
+        <div class="vframe" id="vframe-${k}"><div id="ytplayer-${k}"></div></div>
+        <p class="vnow" id="vnow-${k}" aria-live="polite"></p>
+        <h3 class="vh" id="vh-${k}">In the mailbox</h3>
+        <div class="vlist" id="vlist-${k}"><p class="vnote">Opening the mail...</p></div>
+        <a class="vall" href="https://www.youtube.com/playlist?list=${pl.list}" target="_blank" rel="noopener">Open AI News Shorts on YouTube</a>
+      </section>`).join('')}
+    </div>`
+  },
   pd:{
     name:"PD Lab", title:"AI Professional Development", color:"#c56d8f",
     lede:"AI workshops and lecture series Henry has led for faculty, teachers, and future teachers, newest first. Sessions with slides open right here.",
@@ -718,7 +741,7 @@ const PLACES = {
       </div>`
   }
 };
-const ORDER = ["frog","hall","library","school","talks","pd","awards","grants","service","videos","market"];
+const ORDER = ["frog","hall","library","school","talks","pd","awards","grants","service","videos","mail","market"];
 
 /* =========================================================
    UI: directory and panel
@@ -750,7 +773,8 @@ function renderPanel(k){
   body.innerHTML=p.html(); body.scrollTop=0;
   panel.classList.add('open'); panel.setAttribute('aria-hidden','false');
   document.body.classList.add('panel-open');
-  if(k==='videos') setupVideos();
+  if(k==='videos') setupVideos(PLAYLISTS);
+  if(k==='mail') setupVideos(SHORTS);
   if(k==='pd') setupPD();
   document.getElementById('ptitle').focus({preventScroll:true});
 }
@@ -778,7 +802,7 @@ function setupPD(){
   if(sk) showPD(sk,false); else if(w>=0) showPD('w'+w,false); else if(t>=0) showPD('t'+t,false);
 }
 /* ---------- Cinema: playlist player with a video list ---------- */
-let ytPlayers=[], vidToken=0, ytLoading=null;
+let ytPlayers=[], vidToken=0, ytLoading=null, VLISTS=PLAYLISTS;
 const VIDEO_TITLES={};
 function loadYT(){
   if(window.YT && YT.Player) return Promise.resolve();
@@ -802,16 +826,17 @@ function videoFallback(token,k){
   if(token!==vidToken) return;
   if(ytPlayers[k]){ try{ ytPlayers[k].destroy(); }catch(e){} ytPlayers[k]=null; }
   const fr=document.getElementById('vframe-'+k); if(!fr) return;
-  fr.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${PLAYLISTS[k].list}&rel=0&playsinline=1" title="${PLAYLISTS[k].title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+  fr.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${VLISTS[k].list}&rel=0&playsinline=1" title="${VLISTS[k].title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
   const l=document.getElementById('vlist-'+k);
   if(l) l.innerHTML='<p class="vnote">After a video starts, tap the list icon in the top right corner of the player to pick another video.</p>';
 }
-function setupVideos(){
+function setupVideos(lists){
+  VLISTS=lists||PLAYLISTS;
   const token=vidToken;
-  const timers=PLAYLISTS.map((_,k)=>setTimeout(()=>{ if(!document.querySelector('#vlist-'+k+' .vitem')) videoFallback(token,k); },12000));
+  const timers=VLISTS.map((_,k)=>setTimeout(()=>{ if(!document.querySelector('#vlist-'+k+' .vitem')) videoFallback(token,k); },12000));
   loadYT().then(()=>{
     if(token!==vidToken) return;
-    PLAYLISTS.forEach((pl,k)=>{
+    VLISTS.forEach((pl,k)=>{
       if(!document.getElementById('ytplayer-'+k)) return;
       ytPlayers[k]=new YT.Player('ytplayer-'+k,{
         width:'100%', height:'100%',
@@ -827,7 +852,7 @@ function setupVideos(){
         }
       });
     });
-  }).catch(()=>{ timers.forEach(clearTimeout); PLAYLISTS.forEach((_,k)=>videoFallback(token,k)); });
+  }).catch(()=>{ timers.forEach(clearTimeout); VLISTS.forEach((_,k)=>videoFallback(token,k)); });
 }
 function waitForList(token,k,tries,timer){
   const pl=ytPlayers[k];
@@ -838,10 +863,11 @@ function waitForList(token,k,tries,timer){
 }
 function renderVideoList(k,ids){
   const l=document.getElementById('vlist-'+k); if(!l) return;
-  l.setAttribute('role','list'); l.setAttribute('aria-label',PLAYLISTS[k].title+', '+ids.length+' videos');
+  l.setAttribute('role','list'); const short=VLISTS===SHORTS;
+  l.setAttribute('aria-label',VLISTS[k].title+', '+ids.length+' videos');
   l.innerHTML=ids.map((id,i)=>`<div role="listitem"><button class="vitem" type="button" data-i="${i}" data-id="${id}">
-      <span class="vt"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="vn">${i+1}</span></span>
-      <span class="vtitle" data-id="${id}">${VIDEO_TITLES[id] || 'Video '+(i+1)}</span></button></div>`).join('');
+      <span class="vt"><img src="https://i.ytimg.com/vi/${id}/${short?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="vn">${i+1}</span></span>
+      <span class="vtitle" data-id="${id}">${VIDEO_TITLES[id] || (short?'Short ':'Video ')+(i+1)}</span></button></div>`).join('');
   l.querySelectorAll('.vitem').forEach(b=>b.addEventListener('click',()=>{
     const pl=ytPlayers[k]; if(!pl) return;
     try{ pl.playVideoAt(+b.dataset.i); }catch(e){}
@@ -856,7 +882,7 @@ function renderVideoList(k,ids){
       .catch(()=>fetch('https://noembed.com/embed?url='+url).then(r=>r.json()))
       .then(d=>{ if(d && d.title){ VIDEO_TITLES[id]=d.title;
         document.querySelectorAll(`.vtitle[data-id="${id}"]`).forEach(el=>{ el.textContent=d.title; el.parentElement.setAttribute('aria-label','Play '+d.title); });
-        PLAYLISTS.forEach((_,j)=>markCurrent(j)); } })
+        VLISTS.forEach((_,j)=>markCurrent(j)); } })
       .catch(()=>{});
   });
 }
@@ -937,6 +963,7 @@ const TOUR=[
   {k:'grants',  say:"Grants keep this little workshop's gear turning."},
   {k:'service', say:"Committees and community work meet in this hall."},
   {k:'videos',  say:"Grab a seat! Henry's videos are playing tonight."},
+  {k:'mail',    say:"You've got mail! The flag is up, so fresh AI news Shorts just arrived."},
   {k:'market',  say:"Last stop! Right in the town square, Henry builds free tools for teachers at yumadeit.org."}
 ];
 let tourIdx=-1, bubbleText='';
@@ -1021,7 +1048,7 @@ function start(){
   const glow=(c,i)=>new THREE.MeshStandardMaterial({color:c, emissive:new THREE.Color(c), emissiveIntensity:i, roughness:.6});
   const winMat = new THREE.MeshStandardMaterial({color:C.win, roughness:.35, emissive:new THREE.Color('#ffc46b'), emissiveIntensity:0});
   const glassMat = new THREE.MeshStandardMaterial({color:C.glass, roughness:.25, emissive:new THREE.Color('#ffcf7a'), emissiveIntensity:0});
-  let signMat=null, pdSignMat=null, myosSignMat=null, bulbMat=null;
+  let signMat=null, pdSignMat=null, myosSignMat=null, bulbMat=null, mailSignMat=null;
   const lampMat = new THREE.MeshStandardMaterial({color:'#fff6dc', roughness:.4, emissive:new THREE.Color('#ffd98a'), emissiveIntensity:0});
   const brickBase=(()=>{
     const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
@@ -1108,6 +1135,7 @@ function start(){
     {key:'service', x:14.5,z:10.5, from:EAST, depth:4.4},
     {key:'pd',      x:24,  z:10,   from:EAST, depth:4.2},
     {key:'market',  x:3.5, z:-.7,  from:[3.5,SQ.r], depth:4.8},
+    {key:'mail',    x:12.2,z:16.4, from:[QUAD.x+QUAD.w/2+.6,QUAD.z], depth:1.6},
   ];
   const segments=[[WEST,[SQ.x-SQ.r,0]],[[SQ.x+SQ.r,0],EAST],[[SQ.x,SQ.r],[QUAD.x,QUAD.z-QUAD.d/2]]];
   BUILD.forEach(b=>{
@@ -1332,6 +1360,43 @@ function start(){
       [-1.9,1.9].forEach(bx=>{ box(1,.12,.38,'#8a6a48',bx,.38,d/2+1.05,gp); box(.08,.38,.3,'#3a3f44',bx-.4,0,d/2+1.05,gp); box(.08,.38,.3,'#3a3f44',bx+.4,0,d/2+1.05,gp); });
       return {h:7.2, perches:[[-1.8,h+2.45,-1],[1.8,h+2.45,.8]]};
     },
+    mail(gp){ // a giant Ball State red mailbox, flag up for new AI news
+      const R='#b5192b', bw=1.5, bl=2.3, by=1.75, bh=.75, r=bw/2;
+      // post with a stone footing
+      rbox(.9,.22,.9,C.concrete,0,0,0,gp,.05);
+      box(.36,by+.1,.36,'#8a6a48',0,.2,0,gp);
+      box(.7,.12,bl*.8,'#7a5c3e',0,by-.1,0,gp);
+      // body: box with a rounded top, opening toward the path
+      rbox(bw,bh,bl,R,0,by,0,gp,.06);
+      const top=new THREE.Mesh(new THREE.CylinderGeometry(r,r,bl,24,1,false,-Math.PI/2,Math.PI), M(R));
+      top.rotation.x=Math.PI/2; top.position.set(0,by+bh,0); gp.add(top);
+      // front door with a sign
+      const dz=bl/2+.02;
+      box(bw+.04,bh,.06,'#8f1322',0,by,dz,gp);
+      const cap=new THREE.Mesh(new THREE.CylinderGeometry(r+.02,r+.02,.06,24,1,false,-Math.PI/2,Math.PI), M('#8f1322'));
+      cap.rotation.x=Math.PI/2; cap.position.set(0,by+bh,dz); gp.add(cap);
+      const c=document.createElement('canvas'); c.width=512; c.height=360; const x=c.getContext('2d');
+      x.fillStyle='#fff8e6'; x.beginPath(); x.roundRect(0,0,512,360,40); x.fill();
+      x.textAlign='center'; x.fillStyle='#b5192b'; x.font='800 120px "Bricolage Grotesque", system-ui, sans-serif'; x.fillText('AI NEWS',256,150);
+      x.fillStyle='#2e3a35'; x.font='800 70px "Bricolage Grotesque", system-ui, sans-serif'; x.fillText('SHORTS',256,250);
+      x.fillStyle='#d9622b'; x.beginPath(); x.moveTo(226,280); x.lineTo(226,340); x.lineTo(286,310); x.closePath(); x.fill();
+      const tex=new THREE.CanvasTexture(c); tex.anisotropy=4;
+      mailSignMat=new THREE.MeshStandardMaterial({map:tex, emissive:new THREE.Color('#ffffff'), emissiveMap:tex, emissiveIntensity:.15, roughness:.6, transparent:true});
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.81), mailSignMat); sign.position.set(0,by+.62,dz+.04); gp.add(sign);
+      cyl(.06,.06,.08,10,C.lime,0,by+.08,dz+.04,gp).rotation.x=Math.PI/2;
+      // envelopes peeking out of the slot on top
+      [[-.28,.08,'#ffffff'],[.05,-.06,'#f6e7c4'],[.32,.1,'#ffffff']].forEach(([ex,er,col])=>{
+        const e=box(.42,.5,.03,col,ex,by+bh+r-.25,.25,gp); e.rotation.z=er;
+        const st=box(.1,.1,.01,['#d9622b','#b5192b','#5b8fd1'][Math.round(ex*3+1)%3]||'#d9622b',ex+.1,by+bh+r+.08,.27,gp); st.rotation.z=er; });
+      box(.95,.06,.14,'#2e3a35',0,by+bh+r-.04,.25,gp);
+      // flag on the side, raised
+      const fg=new THREE.Group(); fg.position.set(bw/2+.05,by+.3,-.35); gp.add(fg);
+      box(.06,1.25,.08,'#f6c64b',0,0,0,fg);
+      box(.05,.4,.6,'#f6c64b',0,.85,-.3,fg);
+      sph(.07,'#3a3f44',-.03,.1,0,fg);
+      gp.userData.flag=fg;
+      return {h:3.3, perches:[[0,by+bh+r,-.75]]};
+    },
     market(gp){ // yumadeit.org workshop: brick maker space, sawtooth roof, glass roll-up door, glowing idea bulb on top
       const w=6.8,d=4.8,h=3.2, Y='#e9c46a';
       rbox(w,h,d,brick(w,h),0,0,0,gp,.06);
@@ -1443,7 +1508,7 @@ function start(){
     lp.position.set(POND.x+(rnd()-.5)*POND.rx*1.3,.05,POND.z+(rnd()-.5)*POND.rz*1.2); lp.rotation.y=rnd()*6; scene.add(lp); }
 
   /* ---------- Trees with autumn color ---------- */
-  const keepOut=[...BUILD.map(b=>[b.x,b.z, b.key==='hall'?5.8:b.key==='library'?5:4.5]), [SQ.x,SQ.z,SQ.r+1]];
+  const keepOut=[...BUILD.map(b=>[b.x,b.z, b.key==='hall'?5.8:b.key==='library'?5:b.key==='mail'?3:4.5]), [SQ.x,SQ.z,SQ.r+1]];
   const segDist=(p,a,b)=>{ const vx=b[0]-a[0], vz=b[1]-a[1]; const t=Math.max(0,Math.min(1,((p[0]-a[0])*vx+(p[1]-a[1])*vz)/(vx*vx+vz*vz))); return Math.hypot(p[0]-a[0]-vx*t, p[1]-a[1]-vz*t); };
   const trunkGeo=new THREE.CylinderGeometry(.12,.17,.9,6);
   const leafGeos=[new THREE.IcosahedronGeometry(.85,0), new THREE.ConeGeometry(.85,1.9,7), new THREE.DodecahedronGeometry(.8,0)];
@@ -1677,7 +1742,7 @@ function start(){
       dir=camera.position.clone().sub(controls.target).setY(0).normalize(); dir.y=.6; dir.normalize();
     } else {
       const g=groups[k], b=BUILD.find(x=>x.key===k);
-      center=new THREE.Vector3(g.position.x,(g.userData.h||4)*.42,g.position.z); dist=k==='school'||k==='awards'?34:28;
+      center=new THREE.Vector3(g.position.x,(g.userData.h||4)*.42,g.position.z); dist=k==='school'||k==='awards'?34:k==='mail'?22:28;
       dir=new THREE.Vector3(Math.sin(b.rot),0,Math.cos(b.rot));
       const cam=camera.position.clone().sub(controls.target).setY(0).normalize();
       dir.x=dir.x*.6+cam.x*.4; dir.z=dir.z*.6+cam.z*.4; dir.setY(0).normalize(); dir.y=.75; dir.normalize();
@@ -1764,7 +1829,7 @@ function start(){
       hemi.intensity=.42+(.22-.42)*n; amb.intensity=.08+(.05-.08)*n;
       sea.material.color.copy(SEA_DAY).lerp(SEA_NIGHT,n); shallow.material.color.copy(SH_DAY).lerp(SH_NIGHT,n);
       winMat.emissiveIntensity=.95*n; winMat.color.copy(WIN_DAY).lerp(WIN_NIGHT,n);
-      glassMat.emissiveIntensity=.6*n; lampMat.emissiveIntensity=1.4*n; if(signMat) signMat.emissiveIntensity=.15+.75*n; if(pdSignMat) pdSignMat.emissiveIntensity=.15+.75*n; if(myosSignMat) myosSignMat.emissiveIntensity=.15+.75*n; if(bulbMat) bulbMat.emissiveIntensity=.45+1.2*n;
+      glassMat.emissiveIntensity=.6*n; lampMat.emissiveIntensity=1.4*n; if(signMat) signMat.emissiveIntensity=.15+.75*n; if(pdSignMat) pdSignMat.emissiveIntensity=.15+.75*n; if(mailSignMat) mailSignMat.emissiveIntensity=.15+.75*n; if(myosSignMat) myosSignMat.emissiveIntensity=.15+.75*n; if(bulbMat) bulbMat.emissiveIntensity=.45+1.2*n;
       nightLights.forEach(l=>l.intensity=1.1*n); stars.material.opacity=n;
     }
     for(const k in groups){ const g=groups[k]; const goal=(hovered===k||openKey===k)?.3:0; g.position.y+=(goal-g.position.y)*Math.min(1,dt*10); }
@@ -1825,6 +1890,7 @@ function start(){
         p.g.rotation.y=Math.atan2(vx*p.dir, vz*p.dir); swing(p.g, ph, .55);
       });
       if(groups.grants.userData.gear) groups.grants.userData.gear.rotation.z += dt*.6;
+      if(groups.mail && groups.mail.userData.flag){ groups.mail.userData.flag.rotation.x=Math.sin(T*1.6)*.06; }
       if(groups.pd && groups.pd.userData.spark){ const sp=groups.pd.userData.spark; sp.rotation.y += dt*.9; sp.position.y=6.35+Math.sin(T*2)*.12; }
       flag.rotation.y=Math.sin(T*1.7)*.12;
       leaves.forEach(l=>{
